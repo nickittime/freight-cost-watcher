@@ -9,14 +9,16 @@
       "Bash(python -m src.evaluation.repro_check)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(python -m src.main:*)",
+      "Bash(git restore outputs/:*)"
     ],
     "deny": [
       "Read(./.env)",
       "Bash(git push --force:*)"
     ]
   },
-  "env": { "LLM_PROVIDER": "stub" },
+  "env": { "LLM_PROVIDER": "stub", "ANONYMIZED_TELEMETRY": "False" },
   "hooks": {
     "PreToolUse": [
       {

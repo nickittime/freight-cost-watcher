@@ -4,11 +4,12 @@ Flags unusual road-freight cost rises on 7 Indian corridors, then verifies each 
 An LLM only *proposes* a cause. Deterministic Python checks (`src/guardrails.py`) *decide*.
 
 ## Commands (always offline; never need an API key)
-- Tests: `LLM_PROVIDER=stub python -m pytest` (39 tests)
+- Tests: `LLM_PROVIDER=stub python -m pytest` (61 tests)
 - Lint: `ruff check .`
 - Eval harness: `LLM_PROVIDER=stub python -m src.evaluation.eval_harness`
 - Full pipeline with the rule-based stub: `LLM_PROVIDER=stub python -m src.main --no-cache`
 - Windows PowerShell: set the variable first with `$env:LLM_PROVIDER="stub"`
+- The eval harness overwrites outputs/eval_report.json; run git restore outputs/ afterwards.
 
 ## Architecture in one screen
 `ingestion` -> `baselines` (own last 8 weeks + same-week peer routes) -> `anomaly_detector`
