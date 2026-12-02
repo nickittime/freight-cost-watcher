@@ -1,5 +1,5 @@
-from datetime import datetime
 import json
+from datetime import datetime
 
 from src.config import get_settings
 from src.exceptions import FreightWatcherError
