@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "freight": {
+      "command": "python",
+      "args": ["-m", "src.mcp_server"],
+      "env": { "LLM_PROVIDER": "stub" }
+    }
+  }
+}
