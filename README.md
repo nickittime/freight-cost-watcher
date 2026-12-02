@@ -25,6 +25,23 @@ Flags unusual road-freight cost rises across 7 Indian shipping corridors, then c
 <!-- Edit into your own words if you like. -->
 A fixed price threshold catches big jumps in freight rates, but it misses a route that gets slightly more expensive every week. It also can't tell you whether a jump has a known cause, like a flood or a festival surcharge. I wanted a system that finds both kinds of rise and lets an LLM suggest the cause, without letting it make one up.
 
+## Built with Claude Code
+
+This repo ships its own Claude Code environment so any agent session starts with the project's rules.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Project memory | `CLAUDE.md` | Commands, architecture, and hard rules (the LLM proposes, the guardrails decide) |
+| Skills | `.claude/skills/` | `run-eval`, `add-guardrail-check` (test-first, with a mutation test), `triage-flag` |
+| Subagents | `.claude/agents/` | `guardrail-reviewer` (Opus, high effort, read-only), `test-writer` (Sonnet), `eval-runner` (Haiku, low effort) |
+| Hooks | `.claude/settings.json` | `guard` blocks edits to `outputs/`, `.env` and risky commands; `lint_after_edit` runs ruff; `stop_gate` runs the tests before Claude may finish |
+| MCP server | `src/mcp_server/`, `.mcp.json` | Read-only tools (`list_flags`, `explain_flag`, `route_trend`, `eval_summary`, `reproducibility_report`) |
+| Slash command | `.claude/commands/verify.md` | `/verify` runs lint, tests and the eval |
+
+The hooks, MCP tools and subagent model routing are covered by tests (`tests/test_claude_hooks.py`,
+`tests/test_mcp_tools.py`). Multi-agent orchestration around this repo lives in
+[agent-forge](https://github.com/nickittime/agent-forge).
+
 ## Tech
 
 | Area | Used |
