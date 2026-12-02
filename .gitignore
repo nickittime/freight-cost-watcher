@@ -10,3 +10,4 @@ build/
 dist/
 .pytest_cache/
 .ruff_cache/outputs/app.log
+.forge/
