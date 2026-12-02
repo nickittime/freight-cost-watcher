@@ -113,7 +113,7 @@ def run_3_pass_reproducibility_check() -> None:
                 t_data = json.load(f)
             active_model = t_data.get("summary", {}).get("model", active_model)
             active_provider = t_data.get("summary", {}).get("provider", active_provider)
-        except Exception as e:
+        except (OSError, ValueError, AttributeError) as e:
             logger.warning("Could not read model from token log: %s", e)
 
     report_lines = [
