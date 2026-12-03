@@ -29,6 +29,44 @@ def test_guard_blocks_dangerous_bash(cmd):
     assert r.returncode == 2, cmd
 
 
+@pytest.mark.parametrize("cmd", [
+    "echo test >> outputs/anything.csv",
+    "echo x > .env",
+    'echo x > "outputs/a b.csv"',
+    "cp /tmp/x.csv outputs/a.csv",
+    "mv draft.csv data/shipment_records.csv",
+    "sed -i s/a/b/ outputs/flagged_output.csv",
+    "rm outputs/flagged_output.csv",
+    "rm -r outputs",
+    "tee outputs/a.csv",
+    "touch outputs/a.csv",
+    "Set-Content outputs/a.csv x",
+    "dd if=/dev/zero of=outputs/a.csv",
+    "cd repo && echo x >> outputs\\a.csv",
+    "LLM_PROVIDER=stub python -c \"open('outputs/a.csv','w').write('x')\"",
+    "python -c \"import pandas as pd; pd.DataFrame().to_csv('outputs/a.csv')\"",
+])
+def test_guard_blocks_shell_writes_to_protected_paths(cmd):
+    r = run_hook("guard.py", {"tool_name": "Bash", "tool_input": {"command": cmd}})
+    assert r.returncode == 2 and "generated or secret" in r.stderr, cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "git restore outputs/",
+    "ls outputs/ 2>&1",
+    "cp outputs/eval_report.json /tmp/baseline.json",
+    "cat outputs/eval_report.json > /tmp/copy.json",
+    "git diff outputs/eval_report.json",
+    "LLM_PROVIDER=stub python -m src.main",
+    "LLM_PROVIDER=stub python -m src.evaluation.eval_harness",
+    "echo hello > notes.txt",
+    "python -c \"print(open('README.md').read()[:10])\"",
+])
+def test_guard_allows_reads_and_regenerators(cmd):
+    r = run_hook("guard.py", {"tool_name": "Bash", "tool_input": {"command": cmd}})
+    assert r.returncode == 0, (cmd, r.stderr)
+
+
 @pytest.mark.parametrize("payload", [
     {"tool_name": "Bash", "tool_input": {"command": "python -m pytest"}},
     {"tool_name": "Bash", "tool_input": {"command": "cat .env.example"}},
