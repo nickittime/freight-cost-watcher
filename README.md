@@ -57,7 +57,7 @@ command caught a real lint error and a missing eval cache, and refused to call t
 hook only covered the edit tools. Claude audited it in a live session, found that shell writes got
 through, and the fix, with tests, is in this repo's history.
 
-![Guard hook blocking a Write and a shell write to outputs/](docs/demo/edit%20output.gif)
+![Guard hook blocking a Write and a shell write to outputs/](docs/demo/guard-hook.gif)
 
 **The MCP server.** Claude answers "which routes had flagged cost spikes?" and "explain the
 Mumbai-Delhi flag" by calling the project's own read-only tools, then runs the `triage-flag` skill.
