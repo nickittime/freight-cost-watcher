@@ -5,6 +5,8 @@ Kept separate from the MCP wiring so they can be unit-tested without the `mcp` p
 from __future__ import annotations
 
 import json
+import re
+from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +26,24 @@ def _read_csv(root: Path, name: str) -> pd.DataFrame:
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
+def _norm_route(value: str) -> str:
+    """'Delhi–Jaipur', 'delhi jaipur' and 'Delhi_Jaipur' all become 'delhi-jaipur'."""
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+
+
+def _norm_week(value: str) -> str:
+    """Accept any common date spelling and return the Monday of that week as YYYY-MM-DD."""
+    parsed = pd.to_datetime(str(value).strip(), errors="coerce", dayfirst=False)
+    if pd.isna(parsed):
+        raise ToolError(f"Could not read {value!r} as a date. Use YYYY-MM-DD, for example 2024-11-11.")
+    day = parsed.date()
+    return (day - timedelta(days=day.weekday())).isoformat()
+
+
+def _route_mask(df: pd.DataFrame, route: str) -> pd.Series:
+    return df["route"].map(_norm_route) == _norm_route(route)
+
+
 def list_flags(root: Path = DEFAULT_ROOT, route: str | None = None,
                flagged: str | None = None, limit: int = 20) -> list[dict]:
     """Flagged route-weeks from flagged_output.csv, optionally filtered."""
@@ -33,7 +53,7 @@ def list_flags(root: Path = DEFAULT_ROOT, route: str | None = None,
         raise ToolError("limit must be between 1 and 200")
     df = _read_csv(root, "flagged_output.csv")
     if route:
-        df = df[df["route"].str.lower() == route.lower()]
+        df = df[_route_mask(df, route)]
     if flagged:
         df = df[df["flagged"] == flagged]
     return df.head(limit).to_dict("records")
@@ -42,12 +62,20 @@ def list_flags(root: Path = DEFAULT_ROOT, route: str | None = None,
 def explain_flag(root: Path = DEFAULT_ROOT, route: str = "", week_of: str = "") -> dict:
     """Full metrics and verdict for one route-week from full_weekly_analysis.csv."""
     if not route or not week_of:
-        raise ToolError("route and week_of (YYYY-MM-DD, a Monday) are required")
+        raise ToolError("route and week_of (a date, ideally the Monday as YYYY-MM-DD) are required")
     df = _read_csv(root, "full_weekly_analysis.csv")
-    hit = df[(df["route"].str.lower() == route.lower()) & (df["week_of"] == week_of)]
+    monday = _norm_week(week_of)
+    rows = df[_route_mask(df, route)]
+    if rows.empty:
+        raise ToolError(f"Unknown route {route!r}. Known routes: {sorted(df['route'].unique())}")
+    hit = rows[rows["week_of"] == monday]
     if hit.empty:
-        raise ToolError(f"No row for route={route!r} week_of={week_of!r}")
-    return hit.iloc[0].to_dict()
+        raise ToolError(f"No row for {route!r} in the week of {monday}. "
+                        f"Weeks available: {rows['week_of'].min()} to {rows['week_of'].max()}")
+    out = hit.iloc[0].to_dict()
+    if monday != str(week_of).strip():
+        out["resolved_week_of"] = monday  # tell the model which Monday its date mapped to
+    return out
 
 
 def route_trend(root: Path = DEFAULT_ROOT, route: str = "", weeks: int = 12) -> list[dict]:
@@ -57,9 +85,10 @@ def route_trend(root: Path = DEFAULT_ROOT, route: str = "", weeks: int = 12) -> 
     if not 1 <= weeks <= 104:
         raise ToolError("weeks must be between 1 and 104")
     df = _read_csv(root, "full_weekly_analysis.csv")
-    df = df[df["route"].str.lower() == route.lower()].sort_values("week_of")
+    known = sorted(df["route"].unique())
+    df = df[_route_mask(df, route)].sort_values("week_of")
     if df.empty:
-        raise ToolError(f"Unknown route {route!r}")
+        raise ToolError(f"Unknown route {route!r}. Known routes: {known}")
     cols = ["week_of", "cost_per_tonne_km", "vs_own_history", "vs_similar_routes", "flagged"]
     return df.tail(weeks)[cols].to_dict("records")
 

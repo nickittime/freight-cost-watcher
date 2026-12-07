@@ -26,6 +26,31 @@ def test_explain_flag_and_unknown_row():
         tools.explain_flag(route="Nowhere-City", week_of="2024-11-11")
 
 
+@pytest.mark.parametrize("week", ["2024-11-11", "2024-11-11T00:00:00", "2024-11-13", "11/11/2024",
+                                  "Nov 11, 2024", " 2024-11-11 "])
+def test_explain_flag_accepts_common_date_spellings(week):
+    row = tools.explain_flag(route="Delhi-Jaipur", week_of=week)
+    assert row["week_of"] == "2024-11-11"
+
+
+@pytest.mark.parametrize("route", ["delhi-jaipur", "Delhi Jaipur", "Delhi\u2013Jaipur", "DELHI_JAIPUR"])
+def test_route_names_are_forgiving(route):
+    assert tools.explain_flag(route=route, week_of="2024-11-11")["route"] == "Delhi-Jaipur"
+
+
+def test_midweek_date_reports_resolved_monday():
+    assert tools.explain_flag(route="Delhi-Jaipur", week_of="2024-11-13")["resolved_week_of"] == "2024-11-11"
+
+
+def test_errors_are_actionable():
+    with pytest.raises(tools.ToolError, match="Known routes"):
+        tools.explain_flag(route="Nowhere", week_of="2024-11-11")
+    with pytest.raises(tools.ToolError, match="Weeks available"):
+        tools.explain_flag(route="Delhi-Jaipur", week_of="1999-01-04")
+    with pytest.raises(tools.ToolError, match="Could not read"):
+        tools.explain_flag(route="Delhi-Jaipur", week_of="not a date")
+
+
 def test_route_trend_length_and_order():
     rows = tools.route_trend(route="Delhi-Jaipur", weeks=5)
     assert len(rows) == 5
