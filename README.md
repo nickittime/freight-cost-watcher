@@ -72,7 +72,7 @@ Mumbai-Delhi flag" by calling the project's own read-only tools, then runs the `
 | Data | pandas, NumPy |
 | Config and validation | pydantic, pydantic-settings |
 | Retrieval | ChromaDB |
-| LLM | Groq API (`openai/gpt-oss-20b`, temperature 0, seed 42); Gemini supported via `google-genai` |
+| LLM | Groq API (`openai/gpt-oss-20b` by default, `openai/gpt-oss-120b` as the larger model; temperature 0, seed 42); Gemini supported via `google-genai` |
 | Testing and quality | pytest, pytest-cov, ruff |
 | Packaging | Docker (multi-stage, non-root) |
 
@@ -130,8 +130,6 @@ Three rows from `outputs/flagged_output.csv` (Groq run, reasons shortened):
 | Chennai-Bangalore | 2025-03-10 | 3.57 | +22.1% | +33.8% | Yes | Flood note N001 ended 2025-03-08, so it can't explain this week |
 | Mumbai-Pune | 2025-12-22 | 4.49 | +5.7% | +38.9% | Yes | Creep: small rise vs own history, large gap vs peers; no note explains it |
 
-![Terminal: tests pass, then a full offline run evaluates 728 route-weeks and flags 22 anomalies](docs/run.png)
-
 ### Results (from `outputs/eval_report.json` and `outputs/token_cost_log.json`)
 
 - **Detector recall:** 9 of 9 planted benchmark events caught
@@ -139,6 +137,8 @@ Three rows from `outputs/flagged_output.csv` (Groq run, reasons shortened):
 - **Adversarial traps:** all 4 counterfactual scenarios blocked by the guardrails
 - **Reproducibility:** output CSV identical (same SHA-256) across 3 cold runs
 - **Cost:** 19 LLM calls, 20,611 tokens, about $0.0036 for a full run
+
+**Which model produced what:** I used two Groq models during development, `openai/gpt-oss-120b` as the larger model and `openai/gpt-oss-20b` as the cheaper backup. The committed three-run reproducibility report (`outputs/reproducibility_report.txt`) was recorded on 120b, an earlier collection of runs. The token-cost log and the current default use 20b.
 
 ---
 
