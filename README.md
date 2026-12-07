@@ -7,7 +7,7 @@ Flags unusual road-freight cost rises across 7 Indian shipping corridors, then c
 
 - **Detects:** sudden rate spikes, and slow "cost creep" that a fixed threshold misses
 - **Verifies:** an LLM proposes a reason for each flag, and deterministic Python checks decide whether to accept it
-- **Proves it:** 39 offline unit tests, an evaluation harness, and a run-3-times reproducibility check
+- **Proves it:** 97 offline tests, an evaluation harness, and a run-3-times reproducibility check
 
 ---
 
@@ -27,20 +27,42 @@ A fixed price threshold catches big jumps in freight rates, but it misses a rout
 
 ## Built with Claude Code
 
-This repo ships its own Claude Code environment so any agent session starts with the project's rules.
+This repo ships its own Claude Code environment, so any agent session starts with the project's rules and a way to check its own work.
 
 | Piece | Where | What it does |
 |---|---|---|
 | Project memory | `CLAUDE.md` | Commands, architecture, and hard rules (the LLM proposes, the guardrails decide) |
 | Skills | `.claude/skills/` | `run-eval`, `add-guardrail-check` (test-first, with a mutation test), `triage-flag` |
 | Subagents | `.claude/agents/` | `guardrail-reviewer` (Opus, high effort, read-only), `test-writer` (Sonnet), `eval-runner` (Haiku, low effort) |
-| Hooks | `.claude/settings.json` | `guard` blocks edits to `outputs/`, `.env` and risky commands; `lint_after_edit` runs ruff; `stop_gate` runs the tests before Claude may finish |
-| MCP server | `src/mcp_server/`, `.mcp.json` | Read-only tools (`list_flags`, `explain_flag`, `route_trend`, `eval_summary`, `reproducibility_report`) |
-| Slash command | `.claude/commands/verify.md` | `/verify` runs lint, tests and the eval |
+| Hooks | `.claude/settings.json`, `.claude/hooks/` | `guard` blocks edits **and shell writes** to `outputs/`, `.env` and the source data, plus force-push, `reset --hard` and `rm -rf`; `lint_after_edit` runs ruff; `stop_gate` runs the tests before Claude may finish |
+| MCP server | `src/mcp_server/`, `.mcp.json` | Read-only tools (`list_flags`, `explain_flag`, `route_trend`, `eval_summary`, `reproducibility_report`); accepts common date and route spellings and returns errors a model can act on |
+| Slash command | `.claude/commands/verify.md` | `/verify` runs lint, tests and the eval, and delegates the eval to the Haiku subagent |
 
 The hooks, MCP tools and subagent model routing are covered by tests (`tests/test_claude_hooks.py`,
 `tests/test_mcp_tools.py`). Multi-agent orchestration around this repo lives in
-[agent-forge](https://github.com/nickittime/agent-forge).
+[agent-forge](https://github.com/nickittime/agent-forge), whose run `run10` fixed this repo's
+import-order lint errors for $1.05 (see its `evidence/` folder; the agent commits are in this
+repo's history).
+
+### See it work
+
+**`/verify`.** One command runs lint, the tests and the offline eval. The eval step goes to the
+Haiku `eval-runner` subagent, and the result is a pass/fail table. An earlier run of the same
+command caught a real lint error and a missing eval cache, and refused to call the work done.
+
+![/verify running lint, tests and the eval subagent](docs/demo/verify.gif)
+
+**The guard hook.** Claude is asked to write into `outputs/`. The Write tool call is blocked by
+`guard.py`, and so is the shell write `echo test >> outputs/anything.csv`. A first version of the
+hook only covered the edit tools. Claude audited it in a live session, found that shell writes got
+through, and the fix, with tests, is in this repo's history.
+
+![Guard hook blocking a Write and a shell write to outputs/](docs/demo/edit%20output.gif)
+
+**The MCP server.** Claude answers "which routes had flagged cost spikes?" and "explain the
+Mumbai-Delhi flag" by calling the project's own read-only tools, then runs the `triage-flag` skill.
+
+![Claude calling the freight MCP tools](docs/demo/mcp.gif)
 
 ## Tech
 
@@ -68,7 +90,7 @@ source venv/bin/activate            # Windows: venv\Scripts\activate
 pip install -e ".[dev]"
 
 export LLM_PROVIDER=stub            # Windows PowerShell: $env:LLM_PROVIDER="stub"
-python -m pytest                    # 39 tests
+python -m pytest                    # 97 tests
 python -m src.evaluation.eval_harness
 python -m src.main --no-cache       # full pipeline; stub verdicts, not LLM verdicts
 ```
@@ -108,7 +130,7 @@ Three rows from `outputs/flagged_output.csv` (Groq run, reasons shortened):
 | Chennai-Bangalore | 2025-03-10 | 3.57 | +22.1% | +33.8% | Yes | Flood note N001 ended 2025-03-08, so it can't explain this week |
 | Mumbai-Pune | 2025-12-22 | 4.49 | +5.7% | +38.9% | Yes | Creep: small rise vs own history, large gap vs peers; no note explains it |
 
-![Terminal: 39 tests pass, then a full offline run evaluates 728 route-weeks and flags 22 anomalies](docs/run.png)
+![Terminal: tests pass, then a full offline run evaluates 728 route-weeks and flags 22 anomalies](docs/run.png)
 
 ### Results (from `outputs/eval_report.json` and `outputs/token_cost_log.json`)
 
